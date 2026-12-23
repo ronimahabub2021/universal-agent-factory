@@ -30,8 +30,9 @@ PDF/DOCX upload is not implemented in v1 (TXT/MD/CSV work).
 ## Live demo
 
 <!-- LIVE_DEMO_URL: replace with the Render URL after first deploy -->
-**Live demo:** _coming soon — deploy with the button/settings below, then
-replace this line with the `https://….onrender.com` URL._
+**Live demo:** https://universal-agent-factory.onrender.com
+(public demo mode — data resets, dangerous tools disabled; free tier may
+sleep, first load can take ~50 seconds)
 
 Deploy free on [Render](https://render.com): Dashboard → **New → Blueprint**
 → connect this repo (uses [`render.yaml`](render.yaml)), or create a Web
