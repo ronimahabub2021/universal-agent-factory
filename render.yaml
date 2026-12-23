@@ -1,0 +1,34 @@
+# Universal Agent Factory — Render Blueprint (free tier)
+# Deploy: Render Dashboard -> New -> Blueprint -> connect this repo.
+# Or create a Web Service manually with the settings below.
+# NOTE: if the repo is connected by public Git URL instead of the GitHub app,
+# Render cannot auto-deploy on push — use Manual Deploy after each update.
+services:
+  - type: web
+    name: universal-agent-factory
+    runtime: python
+    plan: free
+    buildCommand: "echo 'Python stdlib only - nothing to install'"
+    startCommand: "python app/server.py"
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.7"
+      - key: HOST
+        value: 0.0.0.0
+      # Public internet = no per-user isolation, so dangerous tools
+      # (python sandbox, HTTP, file write, n8n, MCP) are disabled.
+      - key: UAF_PUBLIC_DEMO
+        value: "1"
+      # Optional: set a password in the Render dashboard to gate the demo.
+      # Leave unset for a fully open public demo.
+      - key: UAF_ACCESS_PASSWORD
+        sync: false
+      # Optional real-model replies (set in dashboard, never commit keys):
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false

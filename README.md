@@ -27,6 +27,38 @@ No fake claims: without a configured model, agents reply in a clearly labelled
 themselves unavailable until configured — they never invent results.
 PDF/DOCX upload is not implemented in v1 (TXT/MD/CSV work).
 
+## Live demo
+
+<!-- LIVE_DEMO_URL: replace with the Render URL after first deploy -->
+**Live demo:** _coming soon — deploy with the button/settings below, then
+replace this line with the `https://….onrender.com` URL._
+
+Deploy free on [Render](https://render.com): Dashboard → **New → Blueprint**
+→ connect this repo (uses [`render.yaml`](render.yaml)), or create a Web
+Service manually: runtime Python, build command
+`echo 'Python stdlib only - nothing to install'`, start command
+`python app/server.py`, health check path `/api/health`, env vars
+`HOST=0.0.0.0` and `UAF_PUBLIC_DEMO=1`. Render sets `PORT` automatically.
+If you connect by public Git URL instead of the GitHub app, auto-deploy on
+push does not work — click **Manual Deploy** after updates.
+
+Honest free-tier limits:
+
+- The service **sleeps after inactivity**; the first visit then takes
+  roughly 50 seconds to wake.
+- SQLite storage is **ephemeral** — agents/data reset on restart or
+  redeploy. Export agents you want to keep.
+- With no model key configured, agents reply in the clearly labelled
+  **local fallback** mode. For real model replies, set `GEMINI_API_KEY`
+  (or `OPENAI_API_KEY` / `ANTHROPIC_API_KEY`) in the Render dashboard
+  environment — never commit keys.
+- Public demo mode disables dangerous tools (`python_sandbox`,
+  `http_request`, `file_write`, `n8n_webhook`, `mcp_tool`) at the API,
+  because the app has no per-user isolation. Agent creation, chat, CSV
+  analysis, TF-IDF search, export and multi-agent runs still work.
+- Optional: set `UAF_ACCESS_PASSWORD` in Render env to password-gate
+  the demo.
+
 ## Quick start
 
 Requirements: Python 3.10+ only. No pip installs.
@@ -54,7 +86,9 @@ ANTHROPIC_API_KEY=... python3 app/server.py
 ```
 
 Other env vars: `OLLAMA_HOST`, `OLLAMA_MODEL`, `OPENAI_MODEL`,
-`WEB_SEARCH_API_KEY`, `N8N_WEBHOOK_URL`, `UAF_PORT`, `UAF_HOST`, `UAF_DB`.
+`WEB_SEARCH_API_KEY`, `N8N_WEBHOOK_URL`, `UAF_PORT`, `UAF_HOST`, `UAF_DB`,
+`PORT`/`HOST` (Render; override `UAF_PORT`/`UAF_HOST`), `UAF_PUBLIC_DEMO`,
+`UAF_ACCESS_PASSWORD`.
 
 ## What works
 
@@ -91,8 +125,9 @@ persistence, and security/RAG checks.
 - Generated/tool Python runs in a subprocess with timeout and output cap.
   That is isolation, **not** a hardened sandbox — don't run untrusted code
   without OS-level isolation.
-- Server binds 127.0.0.1 by default. Do not expose it to the internet as-is
-  (no auth in this single-user local MVP).
+- Server binds 127.0.0.1 by default. For internet exposure use
+  `UAF_PUBLIC_DEMO=1` (dangerous tools blocked at the API) and optionally
+  `UAF_ACCESS_PASSWORD` — there is still no per-user account isolation.
 
 ## Docs
 

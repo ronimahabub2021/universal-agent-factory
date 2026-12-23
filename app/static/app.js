@@ -44,6 +44,16 @@ async function api(path, options) {
   const text = await res.text();
   let data = {};
   if (text) { try { data = JSON.parse(text); } catch (e) { data = { error: text }; } }
+  if (res.status === 401 && data.auth_required && !opts._authRetried) {
+    const pw = window.prompt("This deployment needs an access password:");
+    if (pw) {
+      const login = await fetch("/api/auth/login", { method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: pw }) });
+      if (login.ok) return api(path, Object.assign({}, options, { _authRetried: true }));
+    }
+    throw new Error("Access password required.");
+  }
   if (!res.ok) throw new Error(data.error || data.detail || ("Request failed (" + res.status + ")"));
   if (data && data.error && res.status >= 400) throw new Error(data.error);
   return data;
@@ -1065,7 +1075,12 @@ async function checkHealth() {
     $("#healthDot").className = "dot dot-ok";
     $("#healthText").textContent = "Backend " + (data.status || "ok") + (data.mode ? " · " + data.mode : "");
     $("#versionText").textContent = data.version ? "v" + data.version : "";
-    if (data.mode && !localStorage.getItem("uaf-mode")) applyMode(data.mode);
+    if (data.public_demo) {
+      const banner = $("#demoBanner");
+      banner.textContent = data.banner || "Public demo \u2014 data resets, dangerous tools disabled";
+      banner.hidden = false;
+    }
+    if (data.mode && data.mode !== "public-demo" && !localStorage.getItem("uaf-mode")) applyMode(data.mode);
   } catch (e) {
     $("#healthDot").className = "dot dot-bad";
     $("#healthText").textContent = "Backend unreachable";

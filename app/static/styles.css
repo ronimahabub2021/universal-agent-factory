@@ -200,3 +200,6 @@ button.row-item{cursor:pointer} button.row-item:hover{border-color:var(--accent)
   .composer-fields{grid-template-columns:1fr 1fr;min-width:0}
   #createBtn{width:100%}
 }
+
+.demo-banner{margin:0 0 14px;padding:10px 14px;border-radius:10px;font-size:14px;
+  background:rgba(217,164,65,.16);border:1px solid rgba(217,164,65,.55);color:inherit}

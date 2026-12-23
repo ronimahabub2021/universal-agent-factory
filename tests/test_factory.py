@@ -14,17 +14,22 @@ def start_server(db_path):
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv, f"http://127.0.0.1:{srv.server_address[1]}"
 
-def req(base, method, path, body=None):
+def req(base, method, path, body=None, headers=None):
+    code, out, _ = req_full(base, method, path, body, headers)
+    return code, out
+
+def req_full(base, method, path, body=None, headers=None):
     data = json.dumps(body).encode() if body is not None else None
-    r = urllib.request.Request(base + path, data=data, method=method,
-                               headers={"Content-Type": "application/json"})
+    hdrs = {"Content-Type": "application/json"}
+    hdrs.update(headers or {})
+    r = urllib.request.Request(base + path, data=data, method=method, headers=hdrs)
     try:
         with urllib.request.urlopen(r, timeout=30) as resp:
             raw = resp.read()
-            return resp.status, json.loads(raw) if raw[:1] in b"[{" else raw
+            return resp.status, json.loads(raw) if raw[:1] in b"[{" else raw, resp.headers
     except urllib.error.HTTPError as e:
         raw = e.read()
-        return e.code, json.loads(raw) if raw[:1] in b"[{" else raw
+        return e.code, json.loads(raw) if raw[:1] in b"[{" else raw, e.headers
 
 class StubOllama(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -188,6 +193,86 @@ class FactoryTests(unittest.TestCase):
         self.assertEqual(code, 200)
         code, got = req(self.base, "GET", f"/api/agents/{aid}")
         self.assertGreaterEqual(len(got["versions"]), 2)
+
+class PublicDemoTests(unittest.TestCase):
+    """Render/public-internet safety: env port, demo tool blocking, password gate."""
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.mkdtemp()
+        cls.srv, cls.base = start_server(os.path.join(cls.tmp, "factory.db"))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.srv.shutdown()
+        os.environ.pop("UAF_PUBLIC_DEMO", None)
+        os.environ.pop("UAF_ACCESS_PASSWORD", None)
+
+    def test_10_port_and_host_env(self):
+        self.assertEqual(servermod.resolve_host_port({}), ("127.0.0.1", 8090))
+        self.assertEqual(servermod.resolve_host_port(
+            {"UAF_HOST": "0.0.0.0", "UAF_PORT": "9000"}), ("0.0.0.0", 9000))
+        # Render PORT/HOST override the UAF_* vars
+        self.assertEqual(servermod.resolve_host_port(
+            {"HOST": "0.0.0.0", "PORT": "10000",
+             "UAF_HOST": "127.0.0.1", "UAF_PORT": "8090"}), ("0.0.0.0", 10000))
+
+    def test_11_public_demo_blocks_dangerous_tools(self):
+        os.environ["UAF_PUBLIC_DEMO"] = "1"
+        try:
+            code, health = req(self.base, "GET", "/api/health")
+            self.assertEqual(code, 200)
+            self.assertTrue(health["public_demo"])
+            self.assertIn("Public demo", health["banner"])
+            for name in ("python_sandbox", "http_request", "file_write",
+                         "n8n_webhook", "mcp_tool"):
+                code, out = req(self.base, "POST", f"/api/tools/{name}/run",
+                                {"input": {"code": "print(1)", "url": "https://example.com",
+                                           "path": "x.txt", "content": "hi"},
+                                 "approved": True})
+                self.assertEqual(code, 403, name)
+                self.assertIn("disabled in public demo", out["error"])
+            # Safe features still work: agent creation, CSV tool, chat, status flags
+            code, out = req(self.base, "POST", "/api/agents",
+                            {"prompt": "Build a Data Analyst Agent that analyzes CSV files."})
+            self.assertEqual(code, 201)
+            code, res = req(self.base, "POST", "/api/tools/csv_analyzer/run",
+                            {"input": {"csv_text": "a,b\n1,2\n3,4\n"}})
+            self.assertEqual(code, 200); self.assertEqual(res["result"]["rows"], 2)
+            code, status = req(self.base, "GET", "/api/status")
+            self.assertTrue(status["public_demo"])
+            sandbox = next(t for t in status["tools"] if t["name"] == "python_sandbox")
+            self.assertEqual(sandbox["status"], "disabled in public demo")
+        finally:
+            os.environ.pop("UAF_PUBLIC_DEMO", None)
+        # Local mode: sandbox works again
+        code, res = req(self.base, "POST", "/api/tools/python_sandbox/run",
+                        {"input": {"code": "print(2+2)"}})
+        self.assertEqual(code, 200)
+        self.assertEqual(res["result"]["stdout"].strip(), "4")
+
+    def test_12_access_password_gate(self):
+        os.environ["UAF_ACCESS_PASSWORD"] = "test-only-password"
+        try:
+            code, health = req(self.base, "GET", "/api/health")  # health stays open
+            self.assertEqual(code, 200); self.assertTrue(health["auth_required"])
+            code, out = req(self.base, "GET", "/api/agents")
+            self.assertEqual(code, 401); self.assertTrue(out["auth_required"])
+            code, out = req(self.base, "POST", "/api/auth/login", {"password": "wrong"})
+            self.assertEqual(code, 401)
+            code, out, headers = req_full(self.base, "POST", "/api/auth/login",
+                                          {"password": "test-only-password"})
+            self.assertEqual(code, 200)
+            cookie = headers.get("Set-Cookie", "")
+            self.assertIn("uaf_auth=", cookie); self.assertIn("HttpOnly", cookie)
+            self.assertNotIn("test-only-password", cookie)
+            code, out = req(self.base, "GET", "/api/agents",
+                            headers={"Cookie": cookie.split(";")[0]})
+            self.assertEqual(code, 200)
+            code, out = req(self.base, "GET", "/api/agents",
+                            headers={"X-UAF-Password": "test-only-password"})
+            self.assertEqual(code, 200)
+        finally:
+            os.environ.pop("UAF_ACCESS_PASSWORD", None)
 
 if __name__ == "__main__":
     unittest.main()

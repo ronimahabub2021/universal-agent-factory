@@ -41,7 +41,18 @@ TOOLS = [
   "output_schema":_schema({"result":{"type":"object"}}),"permission":"approval","side_effect":True},
 ]
 
-def tool_status(name):
+# Tools that execute code or cause side effects. Disabled at the API level when
+# UAF_PUBLIC_DEMO=1 (internet-facing demo has no per-user isolation).
+DISABLED_IN_PUBLIC_DEMO = {"python_sandbox", "http_request", "file_write",
+                           "n8n_webhook", "mcp_tool"}
+
+def public_demo_enabled(env=None):
+    env = os.environ if env is None else env
+    return str(env.get("UAF_PUBLIC_DEMO", "")).strip().lower() in ("1", "true", "yes", "on")
+
+def tool_status(name, public_demo=False):
+    if public_demo and name in DISABLED_IN_PUBLIC_DEMO:
+        return "disabled in public demo"
     if name == "web_search":
         return "available" if os.environ.get("WEB_SEARCH_API_KEY") else "unavailable: set WEB_SEARCH_API_KEY (search provider) in server environment"
     if name == "n8n_webhook":
@@ -50,8 +61,10 @@ def tool_status(name):
         return "unavailable: MCP adapter interface only in v1, no MCP server configured"
     return "available"
 
-def list_tools():
-    return [{**t, "status": tool_status(t["name"])} for t in TOOLS]
+def list_tools(public_demo=False):
+    return [{**t, "status": tool_status(t["name"], public_demo),
+             "disabled_in_public_demo": bool(public_demo and t["name"] in DISABLED_IN_PUBLIC_DEMO)}
+            for t in TOOLS]
 
 def analyze_csv(text):
     rows = list(csv.DictReader(io.StringIO(text or "")))
@@ -107,9 +120,14 @@ def _safe_join(base, path):
         return None
     return target
 
-def run_tool(name, inp, approved=False, workspace="data/workspaces", rag_search=None):
+def run_tool(name, inp, approved=False, workspace="data/workspaces", rag_search=None,
+             public_demo=False):
     tool = next((t for t in TOOLS if t["name"] == name), None)
     if not tool: return {"error": f"Unknown tool {name}"}
+    if public_demo and name in DISABLED_IN_PUBLIC_DEMO:
+        return {"error": f"Tool '{name}' is disabled in public demo mode. "
+                         "Run Universal Agent Factory locally to use it.",
+                "disabled_in_public_demo": True}
     if tool["permission"] == "approval" and not approved:
         return {"error": f"Tool '{name}' needs human approval (side effects). Re-run with approved=true.",
                 "approval_required": True}
