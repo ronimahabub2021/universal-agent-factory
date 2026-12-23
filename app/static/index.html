@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Universal Agent Factory</title>
+<meta name="description" content="Describe an AI agent, generate its specification, test it in a playground, and export it.">
+<link rel="stylesheet" href="styles.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23C15F3C'/%3E%3Cpath d='M10 22V10h3l6 8V10h3v12h-3l-6-8v8z' fill='%23FAF9F5'/%3E%3C/svg%3E">
+</head>
+<body>
+<div id="app" class="app">
+  <aside id="sidebar" class="sidebar" aria-label="Primary">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">✦</span>
+      <span class="brand-text"><strong>Universal</strong><small>Agent Factory</small></span>
+      <button id="collapseBtn" class="icon-btn sidebar-collapse" type="button" aria-label="Collapse sidebar" title="Collapse sidebar">‹</button>
+    </div>
+    <nav id="mainNav" class="nav"></nav>
+    <div class="sidebar-foot">
+      <div class="status-mini"><span id="healthDot" class="dot dot-unknown"></span><span id="healthText">Checking backend…</span></div>
+      <div class="sidebar-actions">
+        <button id="themeBtnSide" class="btn btn-ghost btn-sm" type="button">◐ Theme</button>
+        <span id="versionText" class="muted small"></span>
+      </div>
+    </div>
+  </aside>
+  <div id="scrim" class="scrim" hidden></div>
+
+  <div class="shell">
+    <header class="topbar">
+      <button id="menuBtn" class="icon-btn menu-btn" type="button" aria-label="Open menu">☰</button>
+      <div class="topbar-title">
+        <h1 id="viewTitle">New Agent</h1>
+        <p id="viewSubtitle" class="muted small">Describe it. Generate it. Test it. Export it.</p>
+      </div>
+      <div class="topbar-actions">
+        <label class="mode-switch" title="Where models run">
+          <span class="small muted">Mode</span>
+          <select id="modeSelect" aria-label="Local or Cloud mode">
+            <option value="local">Local</option>
+            <option value="cloud">Cloud</option>
+          </select>
+        </label>
+        <span id="modePill" class="pill pill-accent">local</span>
+        <button id="themeBtn" class="btn btn-ghost btn-sm" type="button" aria-label="Toggle dark and light theme">◐ <span id="themeLabel">Dark</span></button>
+      </div>
+    </header>
+
+    <main id="main" class="main" tabindex="-1">
+      <!-- DASHBOARD / NEW AGENT -->
+      <section class="view" data-view-panel="new">
+        <div class="hero">
+          <p class="eyebrow">Universal Agent Factory</p>
+          <h2 class="hero-title">What agent shall we<br>build today?</h2>
+          <p class="hero-sub">One prompt becomes a named agent with instructions, tools, a model configuration and exportable code — then you can chat with it in the playground before you ship anything.</p>
+        </div>
+
+        <form id="createForm" class="composer card">
+          <label class="sr-only" for="promptInput">Describe the AI Agent you want to build</label>
+          <textarea id="promptInput" rows="4" placeholder="Describe the AI Agent you want to build..." required></textarea>
+          <div class="composer-row">
+            <div class="composer-fields">
+              <input id="agentNameInput" type="text" placeholder="Name (optional)" aria-label="Agent name, optional">
+              <select id="categorySelect" aria-label="Category"><option value="">Category (auto)</option></select>
+              <select id="providerSelect" aria-label="Provider"><option value="">Provider (default)</option></select>
+              <input id="modelInput" type="text" placeholder="Model (optional)" aria-label="Model, optional">
+              <select id="architectureSelect" aria-label="Architecture">
+                <option value="">Architecture (auto)</option>
+                <option value="single">Single agent</option>
+                <option value="multi">Multi-agent team</option>
+                <option value="workflow">Workflow</option>
+                <option value="rag">Knowledge / RAG</option>
+              </select>
+            </div>
+            <button id="createBtn" class="btn btn-primary btn-lg" type="submit">Build agent ↑</button>
+          </div>
+          <p id="createStatus" class="status-line" role="status"></p>
+        </form>
+
+        <div class="chips" id="exampleChips" aria-label="Example prompts"></div>
+
+        <div class="grid grid-2">
+          <div class="card">
+            <div class="card-head"><h3>Start from a template</h3><button class="btn btn-ghost btn-sm" type="button" data-goto="templates">All templates →</button></div>
+            <div id="dashTemplates" class="stack"><p class="muted">Loading templates…</p></div>
+          </div>
+          <div class="stack">
+            <div class="card">
+              <div class="card-head"><h3>Model status</h3><button class="btn btn-ghost btn-sm" type="button" data-goto="models">Model settings →</button></div>
+              <div id="dashProviders" class="stack"><p class="muted">Checking providers…</p></div>
+              <p id="dashCounts" class="muted small"></p>
+            </div>
+            <div class="card">
+              <div class="card-head"><h3>Recent agents</h3><button class="btn btn-ghost btn-sm" type="button" data-goto="agents">My agents →</button></div>
+              <div id="dashRecent" class="stack"><p class="muted">Loading agents…</p></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- MY AGENTS -->
+      <section class="view" data-view-panel="agents" hidden>
+        <div class="view-head"><div><h2>My Agents</h2><p class="muted">Open, duplicate, export or delete the agents you have built.</p></div>
+        <div class="head-actions"><input id="agentSearch" type="search" placeholder="Search agents…" aria-label="Search agents"><button class="btn btn-primary" type="button" data-goto="new">+ New agent</button></div></div>
+        <div id="agentsGrid" class="grid grid-3"><p class="muted">Loading…</p></div>
+      </section>
+
+      <!-- AGENT DETAIL -->
+      <section class="view" data-view-panel="agent-detail" hidden>
+        <button class="btn btn-ghost btn-sm" type="button" data-goto="agents">← My Agents</button>
+        <div id="agentDetail"><p class="muted">Loading agent…</p></div>
+      </section>
+
+      <!-- TEMPLATES -->
+      <section class="view" data-view-panel="templates" hidden>
+        <div class="view-head"><div><h2>Templates</h2><p class="muted">Click a template and an agent is created from its prompt straight away.</p></div>
+        <input id="templateSearch" type="search" placeholder="Search templates…" aria-label="Search templates"></div>
+        <div id="templatesGrid" class="grid grid-3"><p class="muted">Loading…</p></div>
+      </section>
+
+      <!-- TEAMS -->
+      <section class="view" data-view-panel="teams" hidden>
+        <div class="view-head"><div><h2>Teams</h2><p class="muted">Pick two or more agents, give the team a task, and run it. The first selected agent leads; every step is shown.</p></div></div>
+        <div class="grid grid-2">
+          <div class="card"><h3>Team members</h3><div id="teamAgents" class="stack"><p class="muted">Loading agents…</p></div></div>
+          <form id="teamForm" class="card stack">
+            <h3>Run team</h3>
+            <label>Task<textarea id="teamTask" rows="4" placeholder="e.g. Research our top 3 competitors and draft a one-page summary" required></textarea></label>
+            <label class="check"><input id="teamApproved" type="checkbox"> I approve side effects for this run (tools that write, send or execute)</label>
+            <button id="teamRunBtn" class="btn btn-primary" type="submit">Run team</button>
+            <p id="teamStatus" class="status-line" role="status"></p>
+            <div id="teamResult" class="stack"></div>
+          </form>
+        </div>
+      </section>
+
+      <!-- PLAYGROUND -->
+      <section class="view" data-view-panel="playground" hidden>
+        <div class="view-head"><div><h2>Playground</h2><p class="muted">Chat with an agent before you deploy it. The reply shows which mode and model actually answered.</p></div>
+        <select id="playgroundAgent" aria-label="Select agent for playground"></select></div>
+        <div class="card chat-card">
+          <div class="chat-meta"><span id="playgroundMode" class="pill">mode: —</span><span id="playgroundModel" class="muted small"></span></div>
+          <div id="playgroundMessages" class="messages" aria-live="polite"></div>
+          <form id="playgroundForm" class="chat-form">
+            <input id="playgroundInput" type="text" placeholder="Message your agent…" autocomplete="off" required>
+            <button class="btn btn-primary" type="submit">Send</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- KNOWLEDGE BASE -->
+      <section class="view" data-view-panel="knowledge" hidden>
+        <div class="view-head"><div><h2>Knowledge Base</h2><p class="muted">Collections of your own documents. Search is TF-IDF keyword ranking with source attribution — not semantic embeddings.</p></div></div>
+        <div class="grid grid-2">
+          <div class="stack">
+            <form id="collectionForm" class="card stack"><h3>New collection</h3>
+              <label>Name<input id="collectionName" type="text" placeholder="e.g. Product manuals" required></label>
+              <button class="btn btn-primary" type="submit">Create collection</button>
+              <p id="collectionStatus" class="status-line" role="status"></p></form>
+            <form id="uploadForm" class="card stack"><h3>Add a document</h3>
+              <label>Collection<select id="uploadCollection"></select></label>
+              <label>File (.txt, .md, .csv)<input id="uploadFile" type="file" accept=".txt,.md,.csv,text/plain,text/markdown,text/csv"></label>
+              <p class="muted small">The file is read in your browser as text and sent to your own backend. Nothing is uploaded anywhere else.</p>
+              <button class="btn btn-primary" type="submit">Upload document</button>
+              <p id="uploadStatus" class="status-line" role="status"></p></form>
+            <div class="card"><h3>Collections</h3><div id="collectionsList" class="stack"><p class="muted">Loading…</p></div></div>
+          </div>
+          <form id="kbSearchForm" class="card stack"><h3>Search knowledge</h3>
+            <label>Query<input id="kbQuery" type="search" placeholder="What are you looking for?" required></label>
+            <label>Collection (optional)<select id="kbCollection"><option value="">All collections</option></select></label>
+            <button class="btn btn-primary" type="submit">Search</button>
+            <div id="kbResults" class="stack"></div></form>
+        </div>
+      </section>
+
+      <!-- TOOLS -->
+      <section class="view" data-view-panel="tools" hidden>
+        <div class="view-head"><div><h2>Tools</h2><p class="muted">The tool registry your agents can call — with schemas, permissions and side effects stated up front.</p></div></div>
+        <div id="toolsGrid" class="grid grid-2"><p class="muted">Loading tools…</p></div>
+        <div class="grid grid-2">
+          <form id="csvForm" class="card stack"><h3>Test · csv_analyzer</h3>
+            <label>CSV data<textarea id="csvInput" rows="6" spellcheck="false">name,score
+Ana,92
+Ben,75
+Cleo,88</textarea></label>
+            <label class="check"><input id="csvApproved" type="checkbox"> Approved (if this tool requires it)</label>
+            <button class="btn btn-primary" type="submit">Run csv_analyzer</button>
+            <pre id="csvResult" class="result" hidden></pre></form>
+          <form id="pythonForm" class="card stack"><h3>Test · python_sandbox</h3>
+            <label>Python code<textarea id="pythonInput" rows="6" spellcheck="false">print(sum(range(1, 101)))</textarea></label>
+            <label class="check"><input id="pythonApproved" type="checkbox"> I approve running this code in the sandbox</label>
+            <button class="btn btn-primary" type="submit">Run in sandbox</button>
+            <pre id="pythonResult" class="result" hidden></pre></form>
+        </div>
+      </section>
+
+      <!-- WORKFLOWS -->
+      <section class="view" data-view-panel="workflows" hidden>
+        <div class="view-head"><div><h2>Workflows</h2><p class="muted">Named, ordered step lists you can reuse across agents.</p></div></div>
+        <div class="grid grid-2">
+          <form id="workflowForm" class="card stack"><h3>Create workflow</h3>
+            <label>Name<input id="workflowName" type="text" placeholder="e.g. Weekly report" required></label>
+            <label>Steps — one per line<textarea id="workflowSteps" rows="6" placeholder="Collect this week's numbers&#10;Summarise the changes&#10;Draft the report" required></textarea></label>
+            <button class="btn btn-primary" type="submit">Create workflow</button>
+            <p id="workflowStatus" class="status-line" role="status"></p></form>
+          <div class="card"><h3>Your workflows</h3><div id="workflowsList" class="stack"><p class="muted">Loading…</p></div></div>
+        </div>
+      </section>
+
+      <!-- MODEL SETTINGS -->
+      <section class="view" data-view-panel="models" hidden>
+        <div class="view-head"><div><h2>Model Settings</h2><p class="muted">Provider status comes from the backend. API keys live in environment variables on the server — they are never typed into, or stored by, this page.</p></div>
+        <button id="refreshProviders" class="btn btn-ghost" type="button">↻ Refresh status</button></div>
+        <div id="providersGrid" class="grid grid-2"><p class="muted">Loading providers…</p></div>
+      </section>
+
+      <!-- DEPLOYMENT -->
+      <section class="view" data-view-panel="deployment" hidden>
+        <div class="view-head"><div><h2>Deployment</h2><p class="muted">Export any agent as a zip, or run the whole factory with Docker.</p></div></div>
+        <div class="grid grid-2">
+          <div class="card"><h3>Export an agent</h3><div id="deployAgents" class="stack"><p class="muted">Loading agents…</p></div></div>
+          <div class="card stack"><h3>Run with Docker</h3>
+            <p class="muted">From the project folder (the one containing the <code>Dockerfile</code>):</p>
+            <pre class="result">docker build -t universal-agent-factory .
+docker run --rm -p 8000:8000 \
+  -e OPENAI_API_KEY=... \
+  -e ANTHROPIC_API_KEY=... \
+  -e GEMINI_API_KEY=... \
+  universal-agent-factory</pre>
+            <p class="muted small">Then open <code>http://localhost:8000</code>. Only set the keys for providers you actually use; with no keys at all the factory still runs in local/demo mode. Keep keys in your shell or a secret manager — never commit them, and never paste them into this UI.</p>
+            <button id="copyDockerBtn" class="btn btn-ghost btn-sm" type="button">Copy Docker commands</button>
+            <p id="dockerStatus" class="status-line" role="status"></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- HISTORY -->
+      <section class="view" data-view-panel="history" hidden>
+        <div class="view-head"><div><h2>History</h2><p class="muted">Every agent and team run the backend has recorded.</p></div>
+        <button id="refreshHistory" class="btn btn-ghost" type="button">↻ Refresh</button></div>
+        <div class="card table-wrap"><table class="table" id="historyTable">
+          <thead><tr><th>When</th><th>Agent</th><th>Status</th><th>Task</th><th>Result</th><th>Steps</th></tr></thead>
+          <tbody id="historyBody"><tr><td colspan="6" class="muted">Loading…</td></tr></tbody>
+        </table></div>
+      </section>
+
+      <!-- DOCS -->
+      <section class="view" data-view-panel="docs" hidden>
+        <div class="card prose">
+          <h2>Documentation</h2>
+          <h3>What this is</h3>
+          <p>Universal Agent Factory turns a plain-language description into a stored agent: a name, instructions, a category, a model configuration, a tool list and generated code you can export as a zip. You can chat with the agent in the Playground, run it on a task, combine several agents into a team, and ground answers in your own documents through the Knowledge Base.</p>
+          <h3>Honest limits — read this first</h3>
+          <ul>
+            <li><strong>Knowledge search is TF-IDF, not embeddings.</strong> It ranks chunks by keyword overlap. It will miss paraphrases that share no words with your query, and it is not semantic search or a vector database.</li>
+            <li><strong>The backend is Python standard library only</strong> (no web framework, no pip installs). That keeps it portable and auditable, but it is a single-process local tool — not a hardened multi-tenant production service.</li>
+            <li><strong>Local/demo mode is not a real LLM.</strong> When no provider key is configured, replies are generated locally by the backend and labelled with their mode. Always check the mode label in the Playground before trusting an answer.</li>
+            <li><strong>Generated code is a starting point.</strong> Review an exported agent before running it anywhere that matters, especially tools with side effects.</li>
+            <li><strong>Approvals matter.</strong> Tools that write, send or execute ask for an explicit approval checkbox. Nothing with side effects should run unapproved.</li>
+          </ul>
+          <h3>Providers &amp; keys</h3>
+          <p>Keys are read from environment variables on the machine running the backend (the exact variable names are shown under Model Settings). This page never asks for a key and never stores one. Test a provider from Model Settings before relying on it.</p>
+          <h3>Local vs Cloud</h3>
+          <p>The Local/Cloud selector records your preferred mode in Settings. Local favours on-machine/demo behaviour; Cloud expects a configured provider. The mode shown on each chat reply is what actually answered.</p>
+          <h3>Typical flow</h3>
+          <ol>
+            <li>Describe the agent on the New Agent page, or start from a Template.</li>
+            <li>Open it in My Agents, edit its instructions, tools and memory, and save — each save is a new version.</li>
+            <li>Test it in the Playground; add documents in the Knowledge Base if it needs your data.</li>
+            <li>Run it solo or as a Team, then check History for the recorded steps.</li>
+            <li>Export the zip from Deployment when you are ready to take it elsewhere.</li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- SETTINGS -->
+      <section class="view" data-view-panel="settings" hidden>
+        <div class="view-head"><div><h2>Settings</h2><p class="muted">Theme is stored in your browser; mode and default provider are saved on the backend.</p></div></div>
+        <form id="settingsForm" class="card stack narrow">
+          <label>Theme
+            <select id="settingsTheme"><option value="light">Light</option><option value="dark">Dark</option></select></label>
+          <label>Mode
+            <select id="settingsMode"><option value="local">Local</option><option value="cloud">Cloud</option></select></label>
+          <label>Default provider
+            <select id="settingsProvider"><option value="">Backend default</option></select></label>
+          <button class="btn btn-primary" type="submit">Save settings</button>
+          <p id="settingsStatus" class="status-line" role="status"></p>
+        </form>
+      </section>
+    </main>
+    <footer class="footer muted small">Universal Agent Factory · TF-IDF knowledge search · Python-stdlib backend · Keys stay in server environment variables</footer>
+  </div>
+</div>
+<div id="toast" class="toast" role="status" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>
